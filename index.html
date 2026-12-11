@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <title>Scratch Game Player</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@turbowarp/packager@3.14.0/dist/scaffolding/scaffolding-min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- プレイヤー本体の処理（キー割り当て・警告・QRコードなど） -->
+  <script src="js/app.js" defer></script>
+</head>
+<body data-wallpaper="classic">
+  <div class="top-buttons" aria-label="プレイヤーメニュー">
+    <button id="info-toggle" class="menu-toggle info-toggle" type="button" aria-label="操作方法・作品情報を開く" aria-expanded="false" aria-controls="info-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <!-- ゲームコントローラー：本体（左右に握り）、左に十字キー、右にボタン2つ -->
+        <path d="M7.2 6.5h9.6a4.6 4.6 0 0 1 4.5 3.7l1.1 5.7a2.7 2.7 0 0 1-4.6 2.4L15.6 16H8.4l-2.2 2.3a2.7 2.7 0 0 1-4.6-2.4l1.1-5.7a4.6 4.6 0 0 1 4.5-3.7Z" />
+        <path class="icon-fill" d="M6.7 9.2h1.6v1.6h1.6v1.6H8.3V14H6.7v-1.6H5.1v-1.6h1.6Z" />
+        <circle class="icon-fill" cx="16.6" cy="12.6" r="1.15" />
+        <circle class="icon-fill" cx="18.7" cy="10.5" r="1.15" />
+      </svg>
+    </button>
+    <button id="settings-toggle" class="menu-toggle settings-toggle" type="button" aria-label="設定を開く" aria-expanded="false" aria-controls="settings-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <!-- 歯車（8枚歯）と中心の穴 -->
+        <path d="M10.05 4.96 L10.31 2.14 L13.69 2.14 L13.95 4.96 L15.60 5.65 L17.77 3.83 L20.17 6.23 L18.35 8.40 L19.04 10.05 L21.86 10.31 L21.86 13.69 L19.04 13.95 L18.35 15.60 L20.17 17.77 L17.77 20.17 L15.60 18.35 L13.95 19.04 L13.69 21.86 L10.31 21.86 L10.05 19.04 L8.40 18.35 L6.23 20.17 L3.83 17.77 L5.65 15.60 L4.96 13.95 L2.14 13.69 L2.14 10.31 L4.96 10.05 L5.65 8.40 L3.83 6.23 L6.23 3.83 L8.40 5.65Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
+  </div>
+
+  <aside id="info-panel" class="info-panel" aria-label="操作方法・作品情報" hidden>
+    <div class="settings-heading">
+      <strong>操作方法・作品情報</strong>
+      <button id="info-close" class="icon-button" type="button" aria-label="閉じる">×</button>
+    </div>
+    <section id="project-info-section" class="settings-section project-info-section" aria-label="Scratch作品情報" hidden>
+      <!-- 中項目：見出しは枠の外、本文だけを枠の中に表示する -->
+      <div class="project-info-group">
+        <label>操作方法</label>
+        <div class="project-info-block">
+          <p id="project-instructions" class="project-info-text">取得しています…</p>
+        </div>
+      </div>
+    </section>
+    <!-- キー割り当て：画面のボタンを押した時にゲームへ送るキーを、作品ごとに変更する（中身は js/app.js で作る） -->
+    <div class="settings-section keymap-section">
+      <label>キー割り当て</label>
+      <div id="keymap-grid" class="keymap-grid"></div>
+      <button id="keymap-reset" type="button">初期の割り当てに戻す</button>
+      <p class="setting-hint">画面のボタンを押した時に、ゲームへ送るキーを変更できます。作品ごとに、このブラウザー内に保存されます。</p>
+    </div>
+    <!-- メモとクレジット（操作方法と同じく、Scratchの作品情報を読み込んだ時だけ表示） -->
+    <section id="project-credits-section" class="settings-section project-info-section" aria-label="メモとクレジット" hidden>
+      <div class="project-info-group">
+        <label>メモとクレジット</label>
+        <div class="project-info-block">
+          <p id="project-credits" class="project-info-text">取得しています…</p>
+        </div>
+      </div>
+    </section>
+    <div id="rating-section" class="settings-section rating-section" hidden>
+      <label>作品を応援する</label>
+      <p class="setting-hint">Scratchの公開ページで「好き」や「お気に入り」を付けられます。</p>
+      <a id="scratch-project-link" class="wide-button rating-button" href="#" target="_blank" rel="noopener noreferrer">
+        <span aria-hidden="true"><span class="rating-heart">♥</span> <span class="rating-star">★</span></span> Scratchで作品を評価する
+      </a>
+    </div>
+  </aside>
+
+  <aside id="settings-panel" class="settings-panel" aria-label="プレイヤー設定" hidden>
+    <div class="settings-heading">
+      <strong>プレイヤー設定</strong>
+      <button id="settings-close" class="icon-button" type="button" aria-label="設定を閉じる">×</button>
+    </div>
+
+    <form id="load-form" class="settings-section">
+      <label for="project-url">Scratchゲームのリンク</label>
+      <input id="project-url" type="url" inputmode="url" placeholder="共有URL またはプロジェクトID" value="https://scratch.mit.edu/projects/743160343/" aria-label="Scratch共有URL">
+      <button type="submit" id="load-button" class="primary-button">ゲームを読み込む</button>
+      <!-- 読み込みに失敗した時だけ理由を表示する -->
+      <p id="load-error" class="setting-error" role="alert" hidden></p>
+      <p class="setting-hint">Scratchで共有されているプロジェクトを指定してください。正常に読み込めた場合のみ、この設定画面を閉じます。</p>
+    </form>
+
+    <div class="settings-section">
+      <label for="wallpaper-select">本体カラー・デザイン</label>
+      <select id="wallpaper-select">
+        <option value="classic">クラシックグレー</option>
+        <option value="white">ホワイト</option>
+        <option value="red">レッド</option>
+        <option value="berry">ベリー</option>
+        <option value="purple">パープル</option>
+        <option value="yellow">イエロー</option>
+        <option value="teal">ティール</option>
+        <option value="custom">オリジナル画像</option>
+      </select>
+      <div id="custom-wallpaper-row" class="custom-wallpaper-row" hidden>
+        <input id="wallpaper-file" type="file" accept="image/*" aria-label="プレイヤー画像を選択">
+        <button id="clear-wallpaper" type="button">画像を解除</button>
+      </div>
+      <p class="setting-hint">レトロな携帯ゲーム機風の本体カラーを選べます。オリジナル画像は本体の外装に適用され、このブラウザー内に保存されます。</p>
+    </div>
+
+    <div class="settings-section">
+      <button id="fullscreen-button" class="wide-button" type="button">⛶ フルスクリーン</button>
+    </div>
+
+    <!-- 共有：読み込み中のScratch作品を、このプレイヤーで開くQRコード・リンクを作成する -->
+    <div class="settings-section qr-section">
+      <label for="make-qr">共有（QRコード・リンク）</label>
+      <button id="make-qr" type="button">このゲームのQRコードを生成</button>
+      <!-- QRコードと同じリンクをコピーする（配布用） -->
+      <button id="copy-link" class="copy-link-button" type="button">このゲームのリンクをコピー</button>
+      <div id="qr-output" class="qr-output" aria-live="polite"></div>
+      <p id="qr-url-output" class="setting-hint" hidden></p>
+      <button id="download-qr" type="button" hidden>QRコードを保存</button>
+      <p class="setting-hint">このプレイヤーのURLを使って、読み込み中のScratch作品を開くQRコードやリンクを作成します。キー割り当ても一緒に入ります。</p>
+    </div>
+
+    <!-- 開発者向け：SB3から専用HTMLを生成する。普段は隠し、ローカルサーバーか ?dev=1 の時だけ js/app.js で表示する -->
+    <details class="settings-section developer-section" id="developer-tools" hidden>
+      <summary>開発者モード</summary>
+<div class="developer-divider"></div>
+      <label for="sb3-file">SB3ファイル</label>
+      <input id="sb3-file" type="file" accept=".sb3,application/zip">
+      <label for="game-title">ゲーム名</label>
+      <input id="game-title" type="text" maxlength="80" placeholder="ゲームのタイトル">
+      <label for="game-description">説明（任意）</label>
+      <textarea id="game-description" rows="2" maxlength="300" placeholder="ゲームの説明"></textarea>
+      <button id="preview-sb3" type="button" disabled>SB3をプレイヤーで確認</button>
+      <button id="export-html" class="primary-button" type="button" disabled>専用HTMLを生成</button>
+      <p class="setting-hint">SB3データをHTMLに埋め込みます。生成したHTMLをWeb公開すると、URLを知っている人が遊べます。</p>
+    </details>
+
+  </aside>
+
+  <main class="player-layout">
+    <section class="controls dpad state-neutral" aria-label="方向キー">
+      <button class="control up" data-key="ArrowUp" aria-label="上"></button>
+      <button class="control left" data-key="ArrowLeft" aria-label="左"></button>
+      <button class="control right" data-key="ArrowRight" aria-label="右"></button>
+      <button class="control down" data-key="ArrowDown" aria-label="下"></button>
+    </section>
+
+    <section class="game-area" aria-label="ゲーム画面">
+      <div id="project" class="project">
+        <div id="placeholder" class="placeholder">
+          <div class="loader" aria-hidden="true"></div>
+          <p id="loading-status">Scratchゲームを読み込んでいます…</p>
+        </div>
+        <!-- 作品が、このプレイヤーのボタンで押せないキーを使っている時に、読み込み直後だけ出す警告（タップで消える） -->
+        <div id="key-warning" class="key-warning" role="status" hidden></div>
+      </div>
+    </section>
+
+    <section class="controls action-buttons" aria-label="アクションボタン">
+      <button class="control button-x" data-key="x" aria-label="X">X</button>
+      <button class="control button-y" data-key="y" aria-label="Y">Y</button>
+      <button class="control button-a" data-key="a" aria-label="A">A</button>
+      <button class="control button-b" data-key="b" aria-label="B">B</button>
+    </section>
+    <div class="system-buttons" aria-label="ゲーム操作">
+      <button id="green-flag" class="system-button start-button" type="button">START</button>
+      <button id="stop-button" class="system-button stop-button" type="button">STOP</button>
+    </div>
+  </main>
+</body>
+</html>
