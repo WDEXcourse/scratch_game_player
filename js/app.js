@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const DEFAULT_PROJECT_ID = '634879609';
+  const DEFAULT_PROJECT_ID = '743160343';
   const projectElement = document.getElementById('project');
   // 設定画面下部の状態表示（ログ）は削除済み。各処理からの書き込みが失敗しないよう、画面に出ない要素で受け止める
   const statusElement = document.getElementById('status') || document.createElement('p');
@@ -1356,13 +1356,33 @@ window.addEventListener('blur', releaseAll); document.addEventListener('visibili
     scaffolding?.stopAll();
   });
 
+  // フルスクリーン。iPhoneのSafariはページのフルスクリーンに対応していないので、
+  // 代わりに「ホーム画面に追加」で開く方法を案内する（ホーム画面から開くと、ブラウザーのバーが消えて画面いっぱいになる）
+  const fullscreenHint = document.getElementById('fullscreen-hint');
+  function showFullscreenHint(message) {
+    if (!fullscreenHint) return;
+    fullscreenHint.textContent = message;
+    fullscreenHint.hidden = false;
+  }
   document.getElementById('fullscreen-button').addEventListener('click', async () => {
+    const root = document.documentElement;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    const currentElement = document.fullscreenElement || document.webkitFullscreenElement;
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    if (isStandalone) {
+      showFullscreenHint('ホーム画面から開いているので、すでに画面いっぱいで表示しています。');
+      return;
+    }
+    if (!request) {
+      showFullscreenHint('iPhoneのSafariではフルスクリーンを使えません。下の共有ボタン（□に↑）→「ホーム画面に追加」で追加し、ホーム画面のアイコンから開くと、画面いっぱいで遊べます。');
+      return;
+    }
     try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      else await document.exitFullscreen();
+      if (!currentElement) await request.call(root);
+      else await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } catch (error) {
       console.warn('Fullscreen is unavailable:', error);
-      statusElement.textContent = 'このブラウザーではフルスクリーンを利用できません。';
+      showFullscreenHint('このブラウザーではフルスクリーンを利用できません。');
     }
   });
 
@@ -1371,6 +1391,69 @@ window.addEventListener('blur', releaseAll); document.addEventListener('visibili
     if (document.hidden) releaseAllKeys();
   });
   window.addEventListener('pagehide', releaseAllKeys);
+
+  // iPhoneの縦画面では、操作方法・設定ボタンを本体の右上の角に置く。
+  // 本体の位置は画面の大きさやSafariのバーで変わるので、そのたびに本体の上の端・右の端を測って
+  // CSSの --ios-shell-top / --ios-shell-right に入れる（css/style.css の「iPhone（iOS）の縦画面」）
+  const playerLayoutElement = document.querySelector('.player-layout');
+  function updateShellEdgeVariables() {
+    if (!playerLayoutElement) return;
+    const rect = playerLayoutElement.getBoundingClientRect();
+    document.body.style.setProperty('--ios-shell-top', `${rect.top}px`);
+    document.body.style.setProperty('--ios-shell-right', `${document.documentElement.clientWidth - rect.right}px`);
+  }
+  if (window.ResizeObserver && playerLayoutElement) new ResizeObserver(updateShellEdgeVariables).observe(playerLayoutElement);
+
+  // iPhoneの縦画面で「縦に長い」（Safariのタブが「コンパクト」の時など）かを判定し、<html> に is-ios-tall を付ける。
+  // 上下にボタン用の黒帯（時計などの表示＋48px、最低52px）を作っても、
+  // 本体（細くした横幅 × --ios-tall-shell-aspect）が収まる高さがあれば「縦に長い」とする
+  const safeAreaProbe = document.createElement('div');
+  safeAreaProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none;';
+  document.body.appendChild(safeAreaProbe);
+  function updateIosTallLayout() {
+    const root = document.documentElement;
+    if (!root.classList.contains('is-ios')) return;
+    const width = root.clientWidth;
+    const height = window.visualViewport?.height || window.innerHeight;
+    const styles = getComputedStyle(root);
+    const sideMargin = parseFloat(getComputedStyle(document.body).getPropertyValue('--ios-shell-side-margin')) || 0;
+    const aspect = parseFloat(styles.getPropertyValue('--ios-tall-shell-aspect')) || 1.5;
+    const safeTop = safeAreaProbe.getBoundingClientRect().height;
+    const letterbox = Math.max(52, safeTop + 48);
+    const needed = (width - 2 * sideMargin) * aspect + 2 * letterbox;
+    root.classList.toggle('is-ios-tall', height > width && height >= needed);
+    lastLayoutDebug = { width, height, innerHeight: window.innerHeight, clientHeight: root.clientHeight, safeTop, letterbox, needed: Math.round(needed) };
+  }
+  // アドレスに ?debug=1 を付けた時だけ、画面の左下にレイアウトの判定に使った数値を表示する（実機の確認用）
+  let lastLayoutDebug = null;
+  const layoutDebugElement = new URLSearchParams(window.location.search).get('debug') === '1'
+    ? Object.assign(document.createElement('pre'), { style: 'position:fixed;left:4px;bottom:4px;z-index:99;margin:0;padding:4px 6px;background:#000c;color:#7f7;font:10px/1.35 monospace;pointer-events:none;white-space:pre;' })
+    : null;
+  if (layoutDebugElement) document.body.appendChild(layoutDebugElement);
+  function showLayoutDebug() {
+    if (!layoutDebugElement) return;
+    const root = document.documentElement;
+    const rect = playerLayoutElement?.getBoundingClientRect();
+    const info = {
+      ios: root.classList.contains('is-ios'),
+      tall: root.classList.contains('is-ios-tall'),
+      ...(lastLayoutDebug || {}),
+      shellTop: rect ? Math.round(rect.top) : null,
+      shellBottom: rect ? Math.round(rect.bottom) : null,
+      css: document.querySelector('link[rel="stylesheet"][href*="style.css"]')?.getAttribute('href'),
+      js: document.querySelector('script[src*="app.js"]')?.getAttribute('src')
+    };
+    layoutDebugElement.textContent = Object.entries(info).map(([key, value]) => `${key}: ${value}`).join('\n');
+  }
+  function updatePortraitLayout() {
+    updateIosTallLayout();
+    updateShellEdgeVariables();
+    showLayoutDebug();
+  }
+  window.addEventListener('resize', updatePortraitLayout);
+  window.addEventListener('orientationchange', updatePortraitLayout);
+  window.visualViewport?.addEventListener('resize', updatePortraitLayout);
+  updatePortraitLayout();
 
   restoreWallpaper();
   renderKeyMapControls();
