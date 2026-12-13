@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const DEFAULT_PROJECT_ID = '743160343';
+  const DEFAULT_PROJECT_ID = '634879609';
   const projectElement = document.getElementById('project');
   // 設定画面下部の状態表示（ログ）は削除済み。各処理からの書き込みが失敗しないよう、画面に出ない要素で受け止める
   const statusElement = document.getElementById('status') || document.createElement('p');
